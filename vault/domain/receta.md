@@ -41,3 +41,15 @@ code_path: Backend/app/Models/Receta.php
 ## Relacionado
 
 [[venta]] [[pedido]] [[medicamento]] [[data-model]]
+
+## Propiedad y acceso (rama seguridad/modulo-auth)
+La receta no tiene columna de propietario: la propiedad se **deriva** de la venta o el pedido que la referencia (`receta_id`), sin migracion.
+
+- Administrador: siempre.
+- Cliente: si es el `cliente_id` de alguna venta o pedido vinculado (sigue siendo dueno aunque la venta se anule o el pedido se cancele).
+- Empleado: si alguna venta o pedido vinculado es de su sucursal.
+- Receta sin venta ni pedido: solo empleados y administrador, nunca un cliente.
+- Venta de mostrador sin cliente: solo empleados de esa sucursal y administrador.
+- Cualquier otro caso: 403 (`RecetaPolicy::view`).
+
+Limitacion: una receta huerfana no la ve ni quien la subio. Si se agrega un endpoint que sirva la imagen, debe aplicar la misma politica; hoy ninguna ruta la sirve (se cerro `storage/{path}`). Ver [[seguridad]].

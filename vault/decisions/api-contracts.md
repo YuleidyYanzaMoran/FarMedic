@@ -444,3 +444,33 @@ El backend ya aceptaba `items.*.descuento_item` en `POST /api/ventas` (validacio
 **Cierra RF-06** (carrito con descuentos). El descuento se reparte proporcionalmente entre lotes FEFO en el backend cuando un item se sirve desde varios lotes (logica existente).
 
 **Deuda flagged (no resuelta en este commit):** `descuento_total` (descuento global por venta, no por item) sigue hardcoded en `0` en `VentaController::store()`. Su autorizacion requiere un flujo admin-in-the-loop (override con permiso especifico) que esta fuera de scope. El campo del modelo [[venta]] existe; solo falta la UI + permiso.
+
+## Cambios de contrato por seguridad (rama seguridad/modulo-auth)
+Cambios de comportamiento de la API desde la rama `seguridad/modulo-auth`. Donde esta seccion contradice texto anterior de la nota, **esta seccion es la vigente**. Detalle en [[seguridad]].
+
+| Endpoint | Antes | Ahora |
+|---|---|---|
+| `PUT /api/usuarios/{usuario}` | Cualquier autenticado modificaba a cualquiera | `UsuarioPolicy`: solo el administrador o el propio usuario; otro usuario, 403. El administrador edita todo y fija contrasenas ajenas sin pedir la anterior. El resto solo `nombre`, `telefono` y `direccion` (esta, solo cliente); si envia `email`, `password`, `sucursal_id`, `rol_id` o `activo`, 403 explicito |
+| `GET /api/usuarios/{usuario}` | Registro completo a cualquier autenticado | Administrador y propietario: completo. Empleado: solo `{nombre, telefono, direccion}` si hay un pedido del usuario con `tipo_entrega=domicilio`, `estado` en `pendiente` o `en_camino` y de su sucursal. Otro caso, 403 |
+| `GET /api/recetas/{receta}` | Cualquier autenticado | `RecetaPolicy`: administrador; cliente de la venta o pedido vinculado; empleado de la sucursal de esa venta o pedido; receta sin vinculo solo empleado o administrador; otro, 403 |
+| `POST /api/auth/login` | Sin limite | 5 fallos por correo e IP: el sexto intento responde 429 con `Retry-After` (hasta 900 s) |
+| `POST /api/auth/register/cliente` | Sin limite | Maximo 3 por IP por hora; el cuarto, 429 |
+| Todas las rutas `auth:sanctum` | Solo token valido | Ademas filtro `activo`: usuario inactivo, 401 |
+| Token Bearer | Sin expiracion | Deja de valer a los 480 minutos (401) |
+| `DELETE /api/usuarios/{usuario}` y `PUT` con `activo=false` | Desactivaba incluso al ultimo administrador | 422 si no queda otro administrador activo; al desactivar se revocan sus tokens |
+| Contrasenas (registro, `POST /api/auth/me/password`, `POST /api/usuarios`, `PUT /api/usuarios/{id}`) | Solo `min:8` | `ContrasenaSegura`: al menos 8 caracteres y fuera de la lista local de comunes; 422 si no |
+| `GET /sanctum/csrf-cookie`, `GET\|PUT /storage/{path}` | Existian | Eliminadas (404) |
+
+### Notas sobre texto anterior de esta nota
+
+- **`min 8` en `POST /api/auth/me/password`**: ahora rige `ContrasenaSegura` (ademas de `different`).
+- **Deuda `// admin o self - refinar con policy` en `PUT /api/usuarios/{id}`**: resuelta por `UsuarioPolicy`. El endpoint ya no es utilizable para modificar a otros sin ser administrador.
+- **Matriz de proteccion efectiva (2026-05-11)**: los tres grupos autenticados llevan ahora tambien el filtro `activo`; login y registro de cliente son publicos pero con limite de intentos.
+- `GET /api/user` se mantiene como alias de `auth/me`.
+
+### Codigos nuevos
+
+- **401** `Usuario inactivo` (filtro `activo`) y token vencido.
+- **403** acceso denegado por politica (se registra en `eventos_seguridad`).
+- **422** ultimo administrador o contrasena insegura.
+- **429** login bloqueado o limite de registros, con `Retry-After`.

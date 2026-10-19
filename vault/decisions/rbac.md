@@ -155,3 +155,13 @@ Las cookies se setean desde JS (no son `HttpOnly`), por lo que un ataque XSS pod
 ## Relacionado
 
 [[rol]] [[usuario]] [[cliente]] [[arquitectura]] [[design-system]] [[auth]] [[api-contracts]] [[movimiento-stock]]
+
+## Autorizacion en el backend (rama seguridad/modulo-auth)
+La regla de oro de esta nota (el frontend nunca decide solo) queda reforzada: la autorizacion por propiedad ahora se aplica en el backend con Policies, no solo por rol. El frontend no cambio.
+
+- **`UsuarioPolicy`**: `update` (administrador o el propio usuario), `view` (administrador o el propio usuario) y `verContactoEntrega` (empleado con pedido activo a domicilio de su sucursal). Ver [[usuario]].
+- **`RecetaPolicy`**: `view` por propiedad derivada de la venta o el pedido. Ver [[receta]].
+- **Filtro `activo`** (`EnsureUserIsActive`): corre despues de `auth:sanctum` y antes de `role:` en todos los grupos autenticados; un usuario inactivo recibe 401.
+- **Denegaciones**: todo 403 (rol insuficiente, usuario inactivo o politica) queda en `eventos_seguridad` como `acceso_denegado`.
+
+En el frontend, la respuesta 401 por token vencido (8 horas) o usuario inactivo debe llevar al login; la cookie del cliente dura 7 dias, asi que el token puede vencer antes. Ver [[seguridad]].

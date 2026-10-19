@@ -57,3 +57,13 @@ Ver [[data-model]] para el rationale completo.
 ## Relacionado
 
 [[rol]] [[cliente]] [[sucursal]] [[venta]] [[movimiento-stock]] [[pedido]] [[data-model]]
+
+## Reglas de seguridad vigentes (rama seguridad/modulo-auth)
+- **Modificacion**: solo el administrador o el propio usuario (`UsuarioPolicy::update`). El no administrador modifica solo `nombre`, `telefono` y `direccion` (esta, solo cliente); si envia `email`, `password`, `sucursal_id`, `rol_id` o `activo`, 403. El administrador edita todo y fija contrasenas ajenas. Esto precisa la regla anterior ("solo Administrador puede modificar Usuarios"): el titular edita su perfil por `PUT /api/auth/me`.
+- **Consulta**: administrador y propietario ven el registro completo; el empleado ve solo `{nombre, telefono, direccion}` si el usuario tiene un pedido activo a domicilio de su sucursal.
+- **Inactivo** (`activo=false`): 401 en toda ruta autenticada; desactivar revoca todos sus tokens.
+- **Ultimo administrador**: no se puede desactivar al ultimo administrador activo (422), ni por `DELETE` ni por `PUT activo=false`.
+- **Contrasena**: al menos 8 caracteres y fuera de la lista local de 10 000 comunes.
+- **Administrador inicial** (`admin@farmedic.local`): su contrasena sale de `SEED_ADMIN_PASSWORD`, no del codigo.
+
+Ver [[seguridad]].

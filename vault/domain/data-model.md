@@ -158,3 +158,18 @@ Las queries se filtran por sucursal según el rol. Admin puede consultar cross-s
 ## Relacionado
 
 [[farmacia]] [[sucursal]] [[rol]] [[usuario]] [[cliente]] [[categoria]] [[proveedor]] [[medicamento]] [[lote]] [[movimiento-stock]] [[venta]] [[venta-item]] [[pedido]] [[pedido-item]] [[receta]]
+
+## Tabla eventos_seguridad (rama seguridad/modulo-auth)
+Tabla nueva, de solo insercion, que registra eventos de autenticacion y autorizacion. Migracion `2026_10_01_000000_create_eventos_seguridad_table`; modelo `EventoSeguridad`; punto unico de escritura `BitacoraSeguridad::registrar()`. Esto actualiza el conteo de migraciones de la tabla "Estado de implementacion" (14 mas Sanctum, mas esta).
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `usuario_id` | FK nullable | Quien actua; nulo si la cuenta no existe |
+| `objetivo_id` | FK nullable | Usuario afectado (cambio de rol, desactivacion, cambio de contrasena) |
+| `accion` | string | `login`, `logout`, `cambio_contrasena`, `cambio_rol`, `desactivacion`, `acceso_denegado` |
+| `resultado` | string | `exitoso`, `fallido`, `bloqueado`, `denegado` |
+| `ip`, `agente` | string | Origen de la peticion |
+| `detalle` | string(255) | Texto fijo o `METODO plantilla-de-ruta`; nunca cuerpo, consulta, contrasenas ni tokens |
+| `created_at` | timestamp | Sin `updated_at` |
+
+No se guarda el correo tecleado en un login fallido. Sin retencion ni consulta por API o interfaz. Ver [[seguridad]].
